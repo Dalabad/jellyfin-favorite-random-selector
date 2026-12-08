@@ -15,7 +15,9 @@
         items: [],
         winner: null,
         spinning: false,
-        muted: localStorage.getItem('jfRandomizerMuted') === '1'
+        muted: localStorage.getItem('jfRandomizerMuted') === '1',
+        hideWatched: localStorage.getItem('jfRandomizerHideWatched') === '1',
+        favoriteCount: 0
     };
 
     var overlay = null;
@@ -24,7 +26,7 @@
     /* ---------- styles ---------- */
 
     var css = [
-        '.jfr-overlay{position:fixed;inset:0;z-index:2000;background:radial-gradient(ellipse at top,#1d2733 0%,#101010 70%);color:#fff;display:flex;flex-direction:column;overflow-y:auto;font-family:inherit}',
+        '.jfr-overlay{position:fixed;top:var(--jfr-top,0px);left:var(--jfr-left,0px);right:0;bottom:0;z-index:1050;background:radial-gradient(ellipse at top,#1d2733 0%,#101010 70%);color:#fff;display:flex;flex-direction:column;overflow-y:auto;font-family:inherit}',
         '.jfr-top{display:flex;align-items:center;gap:.5em;padding:1em 1.5em}',
         '.jfr-title{font-size:1.6em;font-weight:600;flex:1;display:flex;align-items:center;gap:.4em}',
         '.jfr-iconbtn{background:rgba(255,255,255,.08);border:0;color:#fff;border-radius:50%;width:2.6em;height:2.6em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
@@ -64,6 +66,14 @@
         '.jfr-btn:disabled{opacity:.4;cursor:default}',
         '.jfr-fade{animation:jfr-fade .4s ease-out}',
         '@keyframes jfr-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
+        '.jfr-toggle{display:inline-flex;align-items:center;gap:.7em;margin-top:2em;cursor:pointer;user-select:none;opacity:.9;font-size:1.05em}',
+        '.jfr-toggle input{position:absolute;opacity:0;pointer-events:none}',
+        '.jfr-knob{width:2.6em;height:1.5em;border-radius:999px;background:rgba(255,255,255,.2);position:relative;transition:background .15s}',
+        '.jfr-knob::after{content:"";position:absolute;top:.2em;left:.2em;width:1.1em;height:1.1em;border-radius:50%;background:#fff;transition:transform .15s}',
+        '.jfr-toggle input:checked+.jfr-knob{background:#00a4dc}',
+        '.jfr-toggle input:checked+.jfr-knob::after{transform:translateX(1.1em)}',
+        '.jfr-toggle input:focus-visible+.jfr-knob{outline:2px solid #fff;outline-offset:2px}',
+        '.jfr-mui.jfr-active,.jfr-nav.jfr-active{color:#00a4dc !important}',
         '.jfr-msg{text-align:center;opacity:.85;font-size:1.1em;max-width:30em;line-height:1.5}'
     ].join('\n');
 
@@ -133,7 +143,13 @@
             Fields: 'Overview,Genres,ProductionYear,OfficialRating,CommunityRating,ChildCount',
             EnableImageTypes: 'Primary',
             ImageTypeLimit: 1
-        })).then(function (r) { return (r && r.Items) || []; });
+        })).then(function (r) {
+            var items = (r && r.Items) || [];
+            state.favoriteCount = items.length;
+            // UserData.Played is true for a show only when every episode is watched.
+            if (state.hideWatched) items = items.filter(function (i) { return !(i.UserData && i.UserData.Played); });
+            return items;
+        });
     }
 
     function resolvePlayableId(item) {
@@ -186,16 +202,14 @@
         injectStyles();
         if (overlay) return;
         overlay = el(
-            '<div class="jfr-overlay" role="dialog" aria-label="' + LABEL + '">' +
+            '<div class="jfr-overlay" role="region" aria-label="' + LABEL + '">' +
                 '<div class="jfr-top">' +
                     '<div class="jfr-title"><span class="material-icons">casino</span>' + LABEL + '</div>' +
                     '<button class="jfr-iconbtn jfr-mute" title="Sound"><span class="material-icons"></span></button>' +
-                    '<button class="jfr-iconbtn jfr-close" title="Close"><span class="material-icons">close</span></button>' +
                 '</div>' +
                 '<div class="jfr-body"></div>' +
             '</div>'
         );
-        overlay.querySelector('.jfr-close').addEventListener('click', closeOverlay);
         overlay.querySelector('.jfr-mute').addEventListener('click', function () {
             state.muted = !state.muted;
             localStorage.setItem('jfRandomizerMuted', state.muted ? '1' : '0');
@@ -203,6 +217,10 @@
         });
         document.body.appendChild(overlay);
         document.addEventListener('keydown', onKey, true);
+        document.addEventListener('click', onNavClick, true);
+        window.addEventListener('resize', placeOverlay);
+        placeOverlay();
+        setActive(true);
         renderMuteIcon();
         renderChooser();
     }
@@ -213,9 +231,37 @@
         overlay = null;
         state.spinning = false;
         document.removeEventListener('keydown', onKey, true);
+        document.removeEventListener('click', onNavClick, true);
+        window.removeEventListener('resize', placeOverlay);
+        setActive(false);
+    }
+
+    // Keep Jellyfin's header (and a docked side menu, if any) visible above the randomizer.
+    function placeOverlay() {
+        if (!overlay) return;
+        var header = document.querySelector('.MuiAppBar-root') || document.querySelector('.skinHeader');
+        var top = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+        var left = 0;
+        var docked = document.querySelector('.MuiDrawer-docked .MuiDrawer-paper');
+        if (docked) left = Math.max(0, docked.getBoundingClientRect().right);
+        overlay.style.setProperty('--jfr-top', top + 'px');
+        overlay.style.setProperty('--jfr-left', left + 'px');
+    }
+
+    function setActive(on) {
+        document.querySelectorAll('.jfr-mui, .jfr-nav').forEach(function (a) { a.classList.toggle('jfr-active', on); });
+    }
+
+    // Any other navigation link (header, menu) closes the randomizer, like switching pages.
+    function onNavClick(e) {
+        if (!overlay || overlay.contains(e.target)) return;
+        var link = e.target.closest && e.target.closest('a[href]');
+        if (!link || link.closest('.jfr-mui, .jfr-nav, .jfr-tab')) return;
+        closeOverlay();
     }
 
     function onKey(e) {
+        if (overlay && !overlay.contains(document.activeElement) && document.activeElement !== document.body) return;
         if (e.key === 'Escape' || (e.key === 'Backspace' && !/input|textarea/i.test(e.target.tagName))) {
             e.preventDefault();
             e.stopPropagation();
@@ -240,7 +286,15 @@
             '<div class="jfr-choose jfr-fade">' +
                 '<button class="jfr-choice" data-type="Movie"><span class="material-icons">movie</span>Movies</button>' +
                 '<button class="jfr-choice" data-type="Series"><span class="material-icons">tv</span>TV Shows</button>' +
-            '</div>';
+            '</div>' +
+            '<label class="jfr-toggle jfr-fade" title="Skip movies you have watched and shows where every episode is watched">' +
+                '<input type="checkbox" class="jfr-hide-watched"' + (state.hideWatched ? ' checked' : '') + '>' +
+                '<span class="jfr-knob"></span>Hide watched' +
+            '</label>';
+        b.querySelector('.jfr-hide-watched').addEventListener('change', function (e) {
+            state.hideWatched = e.target.checked;
+            localStorage.setItem('jfRandomizerHideWatched', state.hideWatched ? '1' : '0');
+        });
         b.querySelectorAll('.jfr-choice').forEach(function (btn) {
             btn.addEventListener('click', function () { startType(btn.getAttribute('data-type')); });
         });
@@ -256,8 +310,11 @@
             state.items = items;
             if (!items.length) {
                 var noun = type === 'Movie' ? 'movies' : 'TV shows';
+                var msg = state.favoriteCount
+                    ? 'You have watched all ' + state.favoriteCount + ' of your favorite ' + noun + '.<br>Turn off “Hide watched” to include them.'
+                    : 'You have no favorite ' + noun + ' yet.<br>Tap the ♥ on a few ' + noun + ' and come back.';
                 b.innerHTML =
-                    '<div class="jfr-msg">You have no favorite ' + noun + ' yet.<br>Tap the ♥ on a few ' + noun + ' and come back.</div>' +
+                    '<div class="jfr-msg">' + msg + '</div>' +
                     '<div class="jfr-actions" style="margin-top:1.5em"><button class="jfr-btn jfr-back"><span class="material-icons">arrow_back</span>Back</button></div>';
                 b.querySelector('.jfr-back').addEventListener('click', renderChooser);
                 return;
@@ -274,7 +331,7 @@
         var b = body();
         var noun = state.type === 'Movie' ? 'movies' : 'TV shows';
         b.innerHTML =
-            '<p class="jfr-subtitle">Spinning through ' + state.items.length + ' favorite ' + noun + '</p>' +
+            '<p class="jfr-subtitle">Spinning through ' + state.items.length + (state.hideWatched ? ' unwatched' : '') + ' favorite ' + (state.items.length === 1 ? noun.replace(/s$/, '') : noun) + '</p>' +
             '<div class="jfr-machine">' +
                 '<div class="jfr-bulbs"></div>' +
                 '<div class="jfr-window">' +

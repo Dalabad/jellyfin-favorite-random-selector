@@ -32,8 +32,9 @@ From there you can:
 - 🎲 **Spin again**. The same title never wins twice in a row.
 - ℹ️ Open the **Details** page.
 - 🔁 **Switch** between Movies and TV Shows.
+- 👁️ **Hide watched**: optionally skip movies you've seen and shows where every episode is watched.
 
-It works on desktop and mobile browsers and in the Jellyfin apps that use the web UI. There's also a sound toggle for the ticking reel.
+It opens right inside Jellyfin's normal layout, so the header stays visible and the rest of Jellyfin is one click away. It works on desktop and mobile browsers and in the Jellyfin apps that use the web UI. There's also a sound toggle for the ticking reel.
 
 If you've been looking for a *random movie button*, a *"what should I watch" picker*, a *shuffle for favorites*, or a *movie roulette* for Jellyfin, this is it.
 
@@ -88,9 +89,10 @@ sudo systemctl restart jellyfin
 
 1. Mark some movies or shows as favorites with the ♥ button
 2. Click **Randomizer** in the top bar (on mobile: ☰ menu → Randomizer)
-3. Choose **Movies** or **TV Shows** and watch it spin
+3. Optional: turn on **Hide watched** to only spin through things you haven't finished
+4. Choose **Movies** or **TV Shows** and watch it spin
 
-Keyboard: **Esc** goes back or closes the Randomizer.
+To leave, click any other link in the header or menu. **Esc** goes back one step.
 
 ## FAQ
 
@@ -105,6 +107,9 @@ Yes. All paths are relative.
 
 **Which favorites are used?**
 Only the logged-in user's. Each user spins through their own favorites.
+
+**What does "Hide watched" skip?**
+Movies marked as watched, and TV shows where *every* episode is watched. Shows you're partway through stay in, and Play picks up at your next episode. The setting is remembered per browser.
 
 **Does Play work on TVs or in native apps?**
 Play starts playback in the browser or app you clicked it in, using Jellyfin's remote-control API. If that fails, it opens the title's details page.
