@@ -1,0 +1,545 @@
+/* Jellyfin Randomizer: spin through your favorite movies or TV shows. */
+(function () {
+    'use strict';
+
+    if (window.__jfRandomizerLoaded) return;
+    window.__jfRandomizerLoaded = true;
+
+    var LABEL = 'Randomizer';
+    var STRIP_LENGTH = 60;
+    var WINNER_INDEX = 52;
+    var SPIN_MS = 6000;
+
+    var state = {
+        type: null,          // 'Movie' | 'Series'
+        items: [],
+        winner: null,
+        spinning: false,
+        muted: localStorage.getItem('jfRandomizerMuted') === '1'
+    };
+
+    var overlay = null;
+    var audioCtx = null;
+
+    /* ---------- styles ---------- */
+
+    var css = [
+        '.jfr-overlay{position:fixed;inset:0;z-index:2000;background:radial-gradient(ellipse at top,#1d2733 0%,#101010 70%);color:#fff;display:flex;flex-direction:column;overflow-y:auto;font-family:inherit}',
+        '.jfr-top{display:flex;align-items:center;gap:.5em;padding:1em 1.5em}',
+        '.jfr-title{font-size:1.6em;font-weight:600;flex:1;display:flex;align-items:center;gap:.4em}',
+        '.jfr-iconbtn{background:rgba(255,255,255,.08);border:0;color:#fff;border-radius:50%;width:2.6em;height:2.6em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
+        '.jfr-iconbtn:hover{background:rgba(255,255,255,.18)}',
+        '.jfr-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1em 1em 3em}',
+        '.jfr-choose{display:flex;gap:1.5em;flex-wrap:wrap;justify-content:center}',
+        '.jfr-choice{width:15em;height:11em;border-radius:1em;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;font-size:1.1em;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;transition:transform .15s,border-color .15s,background .15s}',
+        '.jfr-choice:hover,.jfr-choice:focus{transform:translateY(-4px);border-color:#00a4dc;background:rgba(0,164,220,.12);outline:none}',
+        '.jfr-choice .material-icons{font-size:3.2em;color:#00a4dc}',
+        '.jfr-subtitle{opacity:.7;margin:0 0 1.5em;text-align:center}',
+        '.jfr-machine{box-sizing:border-box;width:min(1100px,96vw);padding:18px;border-radius:22px;background:linear-gradient(180deg,#3a2a0a,#1a1205);box-shadow:0 0 0 3px #b8860b,0 20px 60px rgba(0,0,0,.6);position:relative}',
+        '.jfr-bulbs{position:absolute;inset:4px;border:7px dotted #ffd75e;border-radius:19px;pointer-events:none;filter:drop-shadow(0 0 4px #ffb300);opacity:.9}',
+        '.jfr-spinning .jfr-bulbs{animation:jfr-blink .25s steps(2) infinite}',
+        '.jfr-won .jfr-bulbs{animation:jfr-blink .6s steps(2) infinite}',
+        '@keyframes jfr-blink{0%{opacity:.35}100%{opacity:1}}',
+        '.jfr-window{position:relative;overflow:hidden;border-radius:12px;background:#0b0b0b;box-shadow:inset 0 0 30px rgba(0,0,0,.9);padding:16px 0}',
+        '.jfr-window::before,.jfr-window::after{content:"";position:absolute;top:0;bottom:0;width:18%;z-index:2;pointer-events:none}',
+        '.jfr-window::before{left:0;background:linear-gradient(90deg,#0b0b0b,transparent)}',
+        '.jfr-window::after{right:0;background:linear-gradient(270deg,#0b0b0b,transparent)}',
+        '.jfr-pointer{position:absolute;left:50%;width:0;height:0;transform:translateX(-50%);z-index:3;border-left:14px solid transparent;border-right:14px solid transparent}',
+        '.jfr-pointer.top{top:0;border-top:18px solid #ffd75e}',
+        '.jfr-pointer.bottom{bottom:0;border-bottom:18px solid #ffd75e}',
+        '.jfr-strip{display:flex;gap:var(--jfr-gap);will-change:transform}',
+        '.jfr-card{flex:0 0 var(--jfr-w);height:calc(var(--jfr-w)*1.5);border-radius:8px;overflow:hidden;background:#222 center/cover no-repeat;position:relative;transition:transform .12s,box-shadow .12s}',
+        '.jfr-card .jfr-noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:.5em;font-size:.9em;opacity:.8}',
+        '.jfr-card.jfr-hit{transform:scale(1.06);box-shadow:0 0 0 3px #ffd75e}',
+        '.jfr-card.jfr-final{transform:scale(1.1);box-shadow:0 0 0 4px #ffd75e,0 0 40px #ffd75e}',
+        '.jfr-result{box-sizing:border-box;width:min(1100px,96vw);margin-top:1.5em;min-height:9em;text-align:center}',
+        '.jfr-result h2{margin:.2em 0;font-size:2em}',
+        '.jfr-meta{opacity:.75;margin-bottom:.6em}',
+        '.jfr-overview{max-width:60em;margin:0 auto 1.2em;opacity:.85;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
+        '.jfr-actions{display:flex;gap:1em;justify-content:center;flex-wrap:wrap}',
+        '.jfr-btn{display:inline-flex;align-items:center;gap:.4em;font-size:1.05em;padding:.75em 1.6em;border-radius:999px;border:0;cursor:pointer;font-weight:600;color:#fff;background:rgba(255,255,255,.12)}',
+        '.jfr-btn:hover{background:rgba(255,255,255,.22)}',
+        '.jfr-btn.primary{background:#00a4dc}',
+        '.jfr-btn.primary:hover{background:#18b6ee}',
+        '.jfr-btn:disabled{opacity:.4;cursor:default}',
+        '.jfr-fade{animation:jfr-fade .4s ease-out}',
+        '@keyframes jfr-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
+        '.jfr-msg{text-align:center;opacity:.85;font-size:1.1em;max-width:30em;line-height:1.5}'
+    ].join('\n');
+
+    function injectStyles() {
+        if (document.getElementById('jfr-styles')) return;
+        var style = document.createElement('style');
+        style.id = 'jfr-styles';
+        style.textContent = css;
+        document.head.appendChild(style);
+    }
+
+    /* ---------- helpers ---------- */
+
+    function api() { return window.ApiClient; }
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function el(html) {
+        var t = document.createElement('template');
+        t.innerHTML = html.trim();
+        return t.content.firstChild;
+    }
+
+    function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    function posterUrl(item) {
+        var tag = item.ImageTags && item.ImageTags.Primary;
+        if (!tag) return null;
+        return api().getUrl('Items/' + item.Id + '/Images/Primary', { maxHeight: 450, quality: 90, tag: tag });
+    }
+
+    function tick(freq) {
+        if (state.muted) return;
+        try {
+            audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            var o = audioCtx.createOscillator();
+            var g = audioCtx.createGain();
+            o.type = 'square';
+            o.frequency.value = freq || 1400;
+            g.gain.setValueAtTime(0.04, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.04);
+            o.connect(g).connect(audioCtx.destination);
+            o.start();
+            o.stop(audioCtx.currentTime + 0.05);
+        } catch (e) { /* audio not available */ }
+    }
+
+    function fanfare() {
+        [880, 1109, 1319, 1760].forEach(function (f, i) {
+            setTimeout(function () { tick(f); }, i * 110);
+        });
+    }
+
+    /* ---------- data ---------- */
+
+    function loadFavorites(type) {
+        var c = api();
+        return c.getJSON(c.getUrl('Items', {
+            userId: c.getCurrentUserId(),
+            IncludeItemTypes: type,
+            Filters: 'IsFavorite',
+            Recursive: true,
+            Fields: 'Overview,Genres,ProductionYear,OfficialRating,CommunityRating,ChildCount',
+            EnableImageTypes: 'Primary',
+            ImageTypeLimit: 1
+        })).then(function (r) { return (r && r.Items) || []; });
+    }
+
+    function resolvePlayableId(item) {
+        if (item.Type !== 'Series') return Promise.resolve(item.Id);
+        var c = api();
+        var userId = c.getCurrentUserId();
+        return c.getJSON(c.getUrl('Shows/NextUp', {
+            userId: userId, seriesId: item.Id, limit: 1, enableResumable: true, enableRewatching: false
+        })).then(function (r) {
+            if (r && r.Items && r.Items.length) return r.Items[0].Id;
+            // Never started (or fully watched): start at the first regular episode.
+            return c.getJSON(c.getUrl('Shows/' + item.Id + '/Episodes', { userId: userId, limit: 200 }))
+                .then(function (eps) {
+                    var list = (eps && eps.Items) || [];
+                    var first = list.filter(function (e) { return e.ParentIndexNumber > 0; })[0] || list[0];
+                    if (!first) throw new Error('This show has no episodes');
+                    return first.Id;
+                });
+        });
+    }
+
+    function play(item) {
+        var c = api();
+        return resolvePlayableId(item).then(function (id) {
+            return c.getJSON(c.getUrl('Sessions', { deviceId: c.deviceId() })).then(function (sessions) {
+                var session = sessions && sessions[0];
+                if (!session) throw new Error('no session');
+                return c.ajax({
+                    type: 'POST',
+                    url: c.getUrl('Sessions/' + session.Id + '/Playing', { playCommand: 'PlayNow', itemIds: id })
+                });
+            });
+        }).then(function () {
+            closeOverlay();
+        }).catch(function (err) {
+            console.warn('[Randomizer] direct play failed, opening details page', err);
+            openDetails(item);
+        });
+    }
+
+    function openDetails(item) {
+        closeOverlay();
+        window.location.hash = '#/details?id=' + item.Id + '&serverId=' + api().serverId();
+    }
+
+    /* ---------- overlay ---------- */
+
+    function openOverlay() {
+        if (!api()) return;
+        injectStyles();
+        if (overlay) return;
+        overlay = el(
+            '<div class="jfr-overlay" role="dialog" aria-label="' + LABEL + '">' +
+                '<div class="jfr-top">' +
+                    '<div class="jfr-title"><span class="material-icons">casino</span>' + LABEL + '</div>' +
+                    '<button class="jfr-iconbtn jfr-mute" title="Sound"><span class="material-icons"></span></button>' +
+                    '<button class="jfr-iconbtn jfr-close" title="Close"><span class="material-icons">close</span></button>' +
+                '</div>' +
+                '<div class="jfr-body"></div>' +
+            '</div>'
+        );
+        overlay.querySelector('.jfr-close').addEventListener('click', closeOverlay);
+        overlay.querySelector('.jfr-mute').addEventListener('click', function () {
+            state.muted = !state.muted;
+            localStorage.setItem('jfRandomizerMuted', state.muted ? '1' : '0');
+            renderMuteIcon();
+        });
+        document.body.appendChild(overlay);
+        document.addEventListener('keydown', onKey, true);
+        renderMuteIcon();
+        renderChooser();
+    }
+
+    function closeOverlay() {
+        if (!overlay) return;
+        overlay.remove();
+        overlay = null;
+        state.spinning = false;
+        document.removeEventListener('keydown', onKey, true);
+    }
+
+    function onKey(e) {
+        if (e.key === 'Escape' || (e.key === 'Backspace' && !/input|textarea/i.test(e.target.tagName))) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (state.type && !state.spinning) renderChooser();
+            else if (!state.spinning) closeOverlay();
+        }
+    }
+
+    function renderMuteIcon() {
+        if (!overlay) return;
+        overlay.querySelector('.jfr-mute .material-icons').textContent = state.muted ? 'volume_off' : 'volume_up';
+    }
+
+    function body() { return overlay.querySelector('.jfr-body'); }
+
+    function renderChooser() {
+        state.type = null;
+        state.winner = null;
+        var b = body();
+        b.innerHTML =
+            '<p class="jfr-subtitle jfr-fade">What are we watching tonight? Pick one and let fate decide.</p>' +
+            '<div class="jfr-choose jfr-fade">' +
+                '<button class="jfr-choice" data-type="Movie"><span class="material-icons">movie</span>Movies</button>' +
+                '<button class="jfr-choice" data-type="Series"><span class="material-icons">tv</span>TV Shows</button>' +
+            '</div>';
+        b.querySelectorAll('.jfr-choice').forEach(function (btn) {
+            btn.addEventListener('click', function () { startType(btn.getAttribute('data-type')); });
+        });
+        b.querySelector('.jfr-choice').focus();
+    }
+
+    function startType(type) {
+        state.type = type;
+        var b = body();
+        b.innerHTML = '<div class="jfr-msg">Loading your favorites…</div>';
+        loadFavorites(type).then(function (items) {
+            if (!overlay || state.type !== type) return;
+            state.items = items;
+            if (!items.length) {
+                var noun = type === 'Movie' ? 'movies' : 'TV shows';
+                b.innerHTML =
+                    '<div class="jfr-msg">You have no favorite ' + noun + ' yet.<br>Tap the ♥ on a few ' + noun + ' and come back.</div>' +
+                    '<div class="jfr-actions" style="margin-top:1.5em"><button class="jfr-btn jfr-back"><span class="material-icons">arrow_back</span>Back</button></div>';
+                b.querySelector('.jfr-back').addEventListener('click', renderChooser);
+                return;
+            }
+            renderMachine();
+            requestAnimationFrame(function () { spin(); });
+        }).catch(function (err) {
+            console.error('[Randomizer]', err);
+            b.innerHTML = '<div class="jfr-msg">Could not load favorites. Check the browser console.</div>';
+        });
+    }
+
+    function renderMachine() {
+        var b = body();
+        var noun = state.type === 'Movie' ? 'movies' : 'TV shows';
+        b.innerHTML =
+            '<p class="jfr-subtitle">Spinning through ' + state.items.length + ' favorite ' + noun + '</p>' +
+            '<div class="jfr-machine">' +
+                '<div class="jfr-bulbs"></div>' +
+                '<div class="jfr-window">' +
+                    '<div class="jfr-pointer top"></div><div class="jfr-pointer bottom"></div>' +
+                    '<div class="jfr-strip"></div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="jfr-result"></div>';
+        var w = window.innerWidth < 600 ? 110 : 160;
+        var strip = b.querySelector('.jfr-strip');
+        strip.style.setProperty('--jfr-w', w + 'px');
+        strip.style.setProperty('--jfr-gap', '14px');
+    }
+
+    function cardHtml(item) {
+        var url = posterUrl(item);
+        return '<div class="jfr-card"' + (url ? ' style="background-image:url(\'' + esc(url) + '\')"' : '') + '>' +
+            (url ? '' : '<div class="jfr-noimg">' + esc(item.Name) + '</div>') + '</div>';
+    }
+
+    function buildStrip(winner, startItem) {
+        var items = state.items;
+        var seq = [];
+        for (var i = 0; i < STRIP_LENGTH; i++) {
+            var it = pick(items);
+            // Avoid the same poster twice in a row when there is a choice.
+            if (items.length > 1 && seq.length && seq[seq.length - 1].Id === it.Id) {
+                it = items[(items.indexOf(it) + 1) % items.length];
+            }
+            seq.push(it);
+        }
+        if (startItem) seq[2] = startItem;
+        seq[WINNER_INDEX] = winner;
+        return seq;
+    }
+
+    function spin() {
+        if (!overlay || state.spinning) return;
+        var items = state.items;
+        var previous = state.winner;
+        var pool = items.length > 1 && previous ? items.filter(function (i) { return i.Id !== previous.Id; }) : items;
+        var winner = pick(pool);
+        state.spinning = true;
+
+        var b = body();
+        var machine = b.querySelector('.jfr-machine');
+        var win = b.querySelector('.jfr-window');
+        var strip = b.querySelector('.jfr-strip');
+        var result = b.querySelector('.jfr-result');
+        var seq = buildStrip(winner, previous);
+
+        strip.innerHTML = seq.map(cardHtml).join('');
+        var cards = strip.children;
+        var w = cards[0].getBoundingClientRect().width;
+        var step = w + 14;
+        var center = win.clientWidth / 2;
+        var offsetFor = function (index, jitter) { return -(index * step + w / 2 - center + (jitter || 0)); };
+
+        // Start with the previous winner (or item 2) centered, no transition.
+        strip.style.transition = 'none';
+        strip.style.transform = 'translateX(' + offsetFor(2) + 'px)';
+        void strip.offsetWidth;
+
+        machine.classList.remove('jfr-won');
+        machine.classList.add('jfr-spinning');
+        renderResult(result, null);
+
+        var jitter = (Math.random() - 0.5) * w * 0.6;
+        var target = offsetFor(WINNER_INDEX, jitter);
+        strip.style.transition = 'transform ' + SPIN_MS + 'ms cubic-bezier(0.1, 0.75, 0.12, 1)';
+        strip.style.transform = 'translateX(' + target + 'px)';
+
+        // Highlight + tick as each poster passes the pointer.
+        var lastIdx = -1;
+        (function follow() {
+            if (!overlay || !state.spinning) return;
+            var m = new DOMMatrixReadOnly(getComputedStyle(strip).transform);
+            var x = -m.m41 + center;
+            var idx = Math.max(0, Math.min(cards.length - 1, Math.floor(x / step)));
+            if (idx !== lastIdx) {
+                if (lastIdx >= 0 && cards[lastIdx]) cards[lastIdx].classList.remove('jfr-hit');
+                cards[idx].classList.add('jfr-hit');
+                if (lastIdx >= 0) tick();
+                lastIdx = idx;
+            }
+            requestAnimationFrame(follow);
+        })();
+
+        setTimeout(function () {
+            if (!overlay) return;
+            state.spinning = false;
+            state.winner = winner;
+            machine.classList.remove('jfr-spinning');
+            machine.classList.add('jfr-won');
+            Array.prototype.forEach.call(cards, function (c) { c.classList.remove('jfr-hit'); });
+            cards[WINNER_INDEX].classList.add('jfr-final');
+            fanfare();
+            renderResult(result, winner);
+        }, SPIN_MS + 80);
+    }
+
+    function renderResult(result, item) {
+        if (!item) {
+            result.innerHTML =
+                '<div class="jfr-actions" style="margin-top:2.5em">' +
+                    '<button class="jfr-btn" disabled><span class="material-icons">casino</span>Spinning…</button>' +
+                '</div>';
+            return;
+        }
+        var meta = [];
+        if (item.ProductionYear) meta.push(item.ProductionYear);
+        if (item.OfficialRating) meta.push(esc(item.OfficialRating));
+        if (item.CommunityRating) meta.push('★ ' + item.CommunityRating.toFixed(1));
+        if (item.Type === 'Movie' && item.RunTimeTicks >= 6e8) meta.push(Math.round(item.RunTimeTicks / 6e8) + ' min');
+        if (item.Type === 'Series' && item.ChildCount) meta.push(item.ChildCount + (item.ChildCount === 1 ? ' season' : ' seasons'));
+        if (item.Genres && item.Genres.length) meta.push(esc(item.Genres.slice(0, 3).join(', ')));
+
+        result.innerHTML =
+            '<div class="jfr-fade">' +
+                '<h2>' + esc(item.Name) + '</h2>' +
+                '<div class="jfr-meta">' + meta.join(' · ') + '</div>' +
+                (item.Overview ? '<div class="jfr-overview">' + esc(item.Overview) + '</div>' : '') +
+                '<div class="jfr-actions">' +
+                    '<button class="jfr-btn primary jfr-play"><span class="material-icons">play_arrow</span>Play</button>' +
+                    '<button class="jfr-btn jfr-again"><span class="material-icons">casino</span>Spin again</button>' +
+                    '<button class="jfr-btn jfr-details"><span class="material-icons">info</span>Details</button>' +
+                    '<button class="jfr-btn jfr-switch"><span class="material-icons">swap_horiz</span>' +
+                        (item.Type === 'Movie' ? 'TV Shows' : 'Movies') + '</button>' +
+                '</div>' +
+            '</div>';
+        var playBtn = result.querySelector('.jfr-play');
+        playBtn.addEventListener('click', function () {
+            playBtn.disabled = true;
+            play(item);
+        });
+        result.querySelector('.jfr-again').addEventListener('click', spin);
+        result.querySelector('.jfr-details').addEventListener('click', function () { openDetails(item); });
+        result.querySelector('.jfr-switch').addEventListener('click', function () {
+            state.winner = null;
+            startType(item.Type === 'Movie' ? 'Series' : 'Movie');
+        });
+        playBtn.focus();
+    }
+
+    /* ---------- entry points: home tab + side menu ---------- */
+
+    function isHomePage() {
+        var h = window.location.hash || '';
+        return /^#!?\/home(\.html)?([?/]|$)/.test(h) || h === '' && /\/web\/(index\.html)?$/.test(window.location.pathname);
+    }
+
+    function ensureHomeTab() {
+        var slider = document.querySelector('.headerTabs .emby-tabs-slider');
+        if (!slider) return;
+        var existing = slider.querySelector('.jfr-tab');
+        if (!isHomePage()) {
+            if (existing) existing.remove();
+            return;
+        }
+        if (existing) return;
+        var tab = el(
+            '<button type="button" class="emby-tab-button emby-button jfr-tab">' +
+                '<div class="emby-button-foreground">' + LABEL + '</div>' +
+            '</button>'
+        );
+        tab.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openOverlay();
+        });
+        slider.appendChild(tab);
+    }
+
+    function ensureMenuLink() {
+        var drawer = document.querySelector('.mainDrawer');
+        if (!drawer || drawer.querySelector('.jfr-nav')) return;
+        var home = drawer.querySelector('a.navMenuOption[href="#/home"], a.navMenuOption[href="#/home.html"]');
+        if (!home) return;
+        var link = el(
+            '<a class="navMenuOption lnkMediaFolder jfr-nav" href="#">' +
+                '<span class="material-icons navMenuOptionIcon casino" aria-hidden="true"></span>' +
+                '<span class="navMenuOptionText">' + LABEL + '</span>' +
+            '</a>'
+        );
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openOverlay();
+        });
+        home.insertAdjacentElement('afterend', link);
+    }
+
+    /* Jellyfin 12 React/MUI layout: clone the native "Favorites" link so styling matches. */
+
+    var CASINO_PATH = 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2M7.5 18c-.83 0-1.5-.67-1.5-1.5S6.67 15 7.5 15s1.5.67 1.5 1.5S8.33 18 7.5 18m0-9C6.67 9 6 8.33 6 7.5S6.67 6 7.5 6 9 6.67 9 7.5 8.33 9 7.5 9m4.5 4.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5m4.5 4.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5m0-9c-.83 0-1.5-.67-1.5-1.5S15.67 6 16.5 6s1.5.67 1.5 1.5S17.33 9 16.5 9';
+
+    function makeRandomizerLink(favLink) {
+        var link = favLink.cloneNode(true);
+        link.classList.remove('Mui-selected', 'active');
+        link.classList.add('jfr-mui');
+        link.setAttribute('href', '#');
+        var path = link.querySelector('svg path');
+        if (path) path.setAttribute('d', CASINO_PATH);
+        var svg = link.querySelector('svg');
+        if (svg) svg.removeAttribute('data-testid');
+        // Replace the visible label text (last non-empty text node).
+        var walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+        var textNode = null;
+        while (walker.nextNode()) if (walker.currentNode.nodeValue.trim()) textNode = walker.currentNode;
+        if (textNode) textNode.nodeValue = LABEL;
+        return link;
+    }
+
+    function ensureMuiHeaderLink() {
+        var toolbar = document.querySelector('.MuiToolbar-root');
+        if (!toolbar || toolbar.querySelector('.jfr-mui')) return;
+        var fav = toolbar.querySelector('a[href="#/home?tab=1"]');
+        if (!fav) return;
+        var link = makeRandomizerLink(fav);
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openOverlay();
+        }, true);
+        fav.insertAdjacentElement('afterend', link);
+    }
+
+    function ensureMuiDrawerLink() {
+        var drawer = document.querySelector('.MuiDrawer-paper');
+        if (!drawer || drawer.querySelector('.jfr-mui')) return;
+        var fav = drawer.querySelector('a[href="#/home?tab=1"]');
+        if (!fav) return;
+        var favItem = fav.closest('li') || fav;
+        var item = favItem.cloneNode(false);
+        var link = makeRandomizerLink(fav);
+        item.appendChild(link);
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            // Close the MUI drawer by clicking its backdrop, then open the randomizer.
+            var backdrop = document.querySelector('.MuiDrawer-root .MuiBackdrop-root');
+            if (backdrop) backdrop.click();
+            openOverlay();
+        }, true);
+        favItem.insertAdjacentElement('afterend', item);
+    }
+
+    var scheduled = false;
+    function refresh() {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(function () {
+            scheduled = false;
+            if (!api() || !api().getCurrentUserId()) return;
+            ensureMuiHeaderLink();
+            ensureMuiDrawerLink();
+            ensureHomeTab();
+            ensureMenuLink();
+        });
+    }
+
+    new MutationObserver(refresh).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('hashchange', function () {
+        if (overlay) closeOverlay();
+        refresh();
+    });
+    refresh();
+})();
