@@ -6,6 +6,7 @@
     "overview": "Spin to pick a favorite movie or show",
     "owner": "Dalabad",
     "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/Dalabad/jellyfin-favorite-random-selector/main/docs/logo.png",
     "versions": [
       {
         "version": "1.0.0.0",

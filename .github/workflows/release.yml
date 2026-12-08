@@ -1,0 +1,124 @@
+name: Release
+
+# Push a tag like v1.2.0.0 (or v1.2.0) to build, publish a GitHub release,
+# and add the new version to manifest.json so Jellyfin offers it as an update.
+# The tag's annotation message becomes the changelog:
+#   git tag -a v1.2.0.0 -m "Added a cool thing" && git push origin v1.2.0.0
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Work out version
+        id: v
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          # Jellyfin uses 4-part versions: pad 1.2.3 -> 1.2.3.0
+          while [ "$(echo "$VERSION" | tr -cd '.' | wc -c)" -lt 3 ]; do VERSION="$VERSION.0"; done
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          CHANGELOG="$(git tag -l --format='%(contents)' "$TAG" | sed '/-----BEGIN PGP/,$d' | sed -e 's/[[:space:]]*$//')"
+          [ -z "$CHANGELOG" ] && CHANGELOG="See https://github.com/${GITHUB_REPOSITORY}/releases/tag/$TAG"
+          ABI="$(grep -oP 'Jellyfin.Controller" Version="\K[0-9.]+' Jellyfin.Plugin.Randomizer/Jellyfin.Plugin.Randomizer.csproj).0"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "abi=$ABI" >> "$GITHUB_OUTPUT"
+          { echo 'changelog<<EOF'; echo "$CHANGELOG"; echo 'EOF'; } >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: >
+          dotnet publish Jellyfin.Plugin.Randomizer/Jellyfin.Plugin.Randomizer.csproj -c Release -o out
+          -p:Version=${{ steps.v.outputs.version }}
+          -p:AssemblyVersion=${{ steps.v.outputs.version }}
+          -p:FileVersion=${{ steps.v.outputs.version }}
+
+      - name: Package
+        id: pkg
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          ABI: ${{ steps.v.outputs.abi }}
+          CHANGELOG: ${{ steps.v.outputs.changelog }}
+        run: |
+          mkdir -p pkg dist
+          cp out/Jellyfin.Plugin.Randomizer.dll pkg/
+          cp docs/logo.png pkg/logo.png
+          python3 - <<'PY'
+          import json, os, datetime
+          meta = json.load(open('meta.json'))
+          meta.update(version=os.environ['VERSION'], targetAbi=os.environ['ABI'],
+                      changelog=os.environ['CHANGELOG'],
+                      timestamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+          json.dump(meta, open('pkg/meta.json', 'w'), indent=2)
+          PY
+          ZIP="dist/randomizer_${VERSION}.zip"
+          (cd pkg && zip -qX "../$ZIP" *)
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "md5=$(md5sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+          ZIP: ${{ steps.pkg.outputs.zip }}
+          CHANGELOG: ${{ steps.v.outputs.changelog }}
+          ABI: ${{ steps.v.outputs.abi }}
+        run: |
+          NOTES="$CHANGELOG
+
+          **Requires Jellyfin ${ABI%.0} or newer (12.x).** Install via the plugin repository (see README) or unzip into your Jellyfin \`plugins\` folder."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --title "$TAG" --notes "$NOTES"
+          fi
+
+      - name: Add version to manifest.json on main
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          ABI: ${{ steps.v.outputs.abi }}
+          CHANGELOG: ${{ steps.v.outputs.changelog }}
+          MD5: ${{ steps.pkg.outputs.md5 }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          git checkout -B main origin/main
+          python3 - <<'PY'
+          import json, os, datetime
+          v = os.environ['VERSION']
+          repo = os.environ['GITHUB_REPOSITORY']
+          entry = {
+              'version': v,
+              'changelog': os.environ['CHANGELOG'],
+              'targetAbi': os.environ['ABI'],
+              'sourceUrl': f"https://github.com/{repo}/releases/download/{os.environ['TAG']}/randomizer_{v}.zip",
+              'checksum': os.environ['MD5'],
+              'timestamp': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+          }
+          manifest = json.load(open('manifest.json'))
+          versions = [x for x in manifest[0]['versions'] if x['version'] != v]
+          versions.append(entry)
+          versions.sort(key=lambda x: tuple(int(p) for p in x['version'].split('.')), reverse=True)
+          manifest[0]['versions'] = versions
+          with open('manifest.json', 'w') as f:
+              json.dump(manifest, f, indent=2)
+              f.write('\n')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Add $TAG to plugin manifest" || { echo "manifest unchanged"; exit 0; }
+          git push origin main

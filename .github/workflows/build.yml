@@ -1,0 +1,29 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'manifest.json']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet publish Jellyfin.Plugin.Randomizer/Jellyfin.Plugin.Randomizer.csproj -c Release -o out
+
+      - name: Check client script syntax
+        run: node --check Jellyfin.Plugin.Randomizer/Web/randomizer.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jellyfin.Plugin.Randomizer
+          path: out/Jellyfin.Plugin.Randomizer.dll
