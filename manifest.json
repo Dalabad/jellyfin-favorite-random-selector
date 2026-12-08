@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Dalabad/jellyfin-favorite-random-selector/main/docs/logo.png",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "New: Hide watched toggle skips watched movies and fully watched TV shows.\nChanged: the Randomizer now opens inside Jellyfin's layout with the header visible; click any header or menu link to leave.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Dalabad/jellyfin-favorite-random-selector/releases/download/v1.1.0.0/randomizer_1.1.0.0.zip",
+        "checksum": "34ca1f9a78bb3f4a470a28b9d6aa575c",
+        "timestamp": "2026-12-08T22:50:32Z"
+      },
+      {
         "version": "1.0.2.0",
         "changelog": "New plugin thumbnail: title inside the winning poster so it isn't cropped",
         "targetAbi": "12.0.0.0",
