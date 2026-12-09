@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Dalabad/jellyfin-favorite-random-selector/main/docs/logo.png",
     "versions": [
       {
+        "version": "1.2.1.0",
+        "changelog": "Changed: the Play, Spin again, Details and Movies/TV Shows buttons use the same style as the item details page, so themes such as ElegantFin style them like the rest of Jellyfin.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Dalabad/jellyfin-favorite-random-selector/releases/download/v1.2.1.0/randomizer_1.2.1.0.zip",
+        "checksum": "8ed1b6be40a7fcacbce1252fef158c1e",
+        "timestamp": "2026-12-09T10:58:13Z"
+      },
+      {
         "version": "1.2.0.0",
         "changelog": "New: the Randomizer follows your Jellyfin theme (buttons, background, text and accent colors), including custom CSS themes.\nFixed: every favorite now has the same chance. Winners are drawn without repeats until all have won once, and a poster only reappears on the reel after all others have passed.",
         "targetAbi": "12.0.0.0",
