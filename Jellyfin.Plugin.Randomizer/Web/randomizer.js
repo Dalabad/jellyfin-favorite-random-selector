@@ -77,7 +77,7 @@
         '.jfr-toggle input:checked+.jfr-knob{background:var(--jfr-accent,#00a4dc)}',
         '.jfr-toggle input:checked+.jfr-knob::after{transform:translateX(1.1em)}',
         '.jfr-toggle input:focus-visible+.jfr-knob{outline:2px solid currentColor;outline-offset:2px}',
-        '.jfr-mui.jfr-active,.jfr-nav.jfr-active{color:var(--jfr-accent,#00a4dc) !important}',
+        '.jfr-accent-text,.jfr-nav.jfr-active{color:var(--jfr-accent,#00a4dc) !important}',
         '.jfr-msg{text-align:center;opacity:.85;font-size:1.1em;max-width:30em;line-height:1.5}'
     ].join('\n');
 
@@ -324,8 +324,42 @@
         overlay.style.setProperty('--jfr-left', left + 'px');
     }
 
+    // Jellyfin marks the current header link as a MUI primary-colored button, and themes such as
+    // ElegantFin style that class. Mark the randomizer link the same way while it is open, and
+    // unmark the header link of the page underneath.
+    var PRIMARY = [['MuiButton-colorInherit', 'MuiButton-colorPrimary'], ['MuiButton-textInherit', 'MuiButton-textPrimary']];
+
+    function setPrimary(a, on) {
+        PRIMARY.forEach(function (p) {
+            if (!a.classList.contains(p[0]) && !a.classList.contains(p[1])) return;
+            a.classList.toggle(p[0], !on);
+            a.classList.toggle(p[1], on);
+        });
+    }
+
     function setActive(on) {
-        document.querySelectorAll('.jfr-mui, .jfr-nav').forEach(function (a) { a.classList.toggle('jfr-active', on); });
+        document.querySelectorAll('.MuiToolbar-root .MuiButton-root').forEach(function (a) {
+            if (a.classList.contains('jfr-mui')) return;
+            if (on && a.classList.contains('MuiButton-colorPrimary')) {
+                a.setAttribute('data-jfr-primary', '');
+                setPrimary(a, false);
+            } else if (!on && a.hasAttribute('data-jfr-primary')) {
+                a.removeAttribute('data-jfr-primary');
+                setPrimary(a, true);
+            }
+        });
+        document.querySelectorAll('.jfr-mui, .jfr-nav').forEach(function (a) {
+            a.classList.toggle('jfr-active', on);
+            if (!a.classList.contains('jfr-mui')) return;
+            if (a.closest('.MuiToolbar-root')) {
+                setPrimary(a, on);
+                // Stock themes color primary links through MUI's own styles, which the copied link lacks.
+                var bg = getComputedStyle(a).backgroundColor;
+                a.classList.toggle('jfr-accent-text', on && (bg === 'transparent' || /,\s*0\)$/.test(bg)));
+            } else {
+                a.classList.toggle('Mui-selected', on);
+            }
+        });
     }
 
     // Any other navigation link (header, menu) closes the randomizer, like switching pages.
@@ -632,6 +666,7 @@
         var link = favLink.cloneNode(true);
         link.classList.remove('Mui-selected', 'active');
         link.classList.add('jfr-mui');
+        setPrimary(link, false);
         link.setAttribute('href', '#');
         var path = link.querySelector('svg path');
         if (path) path.setAttribute('d', CASINO_PATH);
