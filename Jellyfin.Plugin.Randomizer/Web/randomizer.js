@@ -60,9 +60,11 @@
         '.jfr-meta{opacity:.75;margin-bottom:.6em}',
         '.jfr-overview{max-width:60em;margin:0 auto 1.2em;opacity:.85;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
         '.jfr-actions{display:flex;gap:1em;justify-content:center;flex-wrap:wrap}',
+        // The result buttons reuse the item details page markup; undo that page's own offsets.
+        '.jfr-overlay .jfr-actions.mainDetailButtons{padding:0!important;margin:0!important;justify-content:center}',
         // Buttons are Jellyfin's own (.raised.emby-button, .button-submit), so the theme styles them.
         '.jfr-btn{gap:.4em;font-size:1.05em;padding:.75em 1.4em;margin:0}',
-        '.jfr-btn:disabled{opacity:.4;cursor:default}',
+        '.jfr-overlay button:disabled{opacity:.4;cursor:default}',
         '.jfr-fade{animation:jfr-fade .4s ease-out}',
         '@keyframes jfr-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
         '.jfr-toggle{display:inline-flex;align-items:center;gap:.7em;margin-top:2em;cursor:pointer;user-select:none;opacity:.9;font-size:1.05em}',
@@ -509,11 +511,20 @@
         }, SPIN_MS + 80);
     }
 
+    // Same markup as the buttons on Jellyfin's item details page, so every theme styles them alike.
+    function detailButton(cls, icon, title, primary, disabled) {
+        return '<button is="emby-button" type="button" class="button-flat detailButton emby-button ' +
+            (primary ? 'btnPlay ' : '') + cls + '" title="' + esc(title) + '" aria-label="' + esc(title) + '"' +
+            (disabled ? ' disabled' : '') + '>' +
+            '<div class="detailButton-content"><span class="material-icons detailButton-icon ' + icon + '" aria-hidden="true"></span></div>' +
+            '</button>';
+    }
+
     function renderResult(result, item) {
         if (!item) {
             result.innerHTML =
-                '<div class="jfr-actions" style="margin-top:2.5em">' +
-                    '<button class="raised emby-button jfr-btn" disabled><span class="material-icons">casino</span>Spinning…</button>' +
+                '<div class="jfr-actions mainDetailButtons" style="margin-top:2.5em!important">' +
+                    detailButton('jfr-wait', 'casino', 'Spinning…', true, true) +
                 '</div>';
             return;
         }
@@ -530,12 +541,11 @@
                 '<h2>' + esc(item.Name) + '</h2>' +
                 '<div class="jfr-meta">' + meta.join(' · ') + '</div>' +
                 (item.Overview ? '<div class="jfr-overview">' + esc(item.Overview) + '</div>' : '') +
-                '<div class="jfr-actions">' +
-                    '<button class="raised button-submit emby-button jfr-btn jfr-play"><span class="material-icons">play_arrow</span>Play</button>' +
-                    '<button class="raised emby-button jfr-btn jfr-again"><span class="material-icons">casino</span>Spin again</button>' +
-                    '<button class="raised emby-button jfr-btn jfr-details"><span class="material-icons">info</span>Details</button>' +
-                    '<button class="raised emby-button jfr-btn jfr-switch"><span class="material-icons">swap_horiz</span>' +
-                        (item.Type === 'Movie' ? 'TV Shows' : 'Movies') + '</button>' +
+                '<div class="jfr-actions mainDetailButtons focuscontainer-x">' +
+                    detailButton('jfr-play', 'play_arrow', 'Play', true) +
+                    detailButton('jfr-again', 'casino', 'Spin again') +
+                    detailButton('jfr-details', 'info', 'Details') +
+                    detailButton('jfr-switch', 'swap_horiz', item.Type === 'Movie' ? 'Switch to TV Shows' : 'Switch to Movies') +
                 '</div>' +
             '</div>';
         var playBtn = result.querySelector('.jfr-play');
