@@ -523,12 +523,20 @@
             '</button>';
     }
 
+    // Themes that lay a details button out in a row (ElegantFin's Play pill) get the label beside the icon.
+    function markRowButtons(root) {
+        root.querySelectorAll('.detailButton-content').forEach(function (c) {
+            if (getComputedStyle(c).flexDirection.indexOf('row') === 0) c.classList.add('jfr-row');
+        });
+    }
+
     function renderResult(result, item) {
         if (!item) {
             result.innerHTML =
                 '<div class="jfr-actions" style="margin-top:2.5em">' +
                     detailButton('jfr-wait', 'casino', 'Spinning…', true, true) +
                 '</div>';
+            markRowButtons(result);
             return;
         }
         var meta = [];
@@ -551,9 +559,7 @@
                     detailButton('jfr-switch', 'swap_horiz', item.Type === 'Movie' ? 'Switch to TV Shows' : 'Switch to Movies', false, false, item.Type === 'Movie' ? 'TV Shows' : 'Movies') +
                 '</div>' +
             '</div>';
-        result.querySelectorAll('.detailButton-content').forEach(function (c) {
-            if (getComputedStyle(c).flexDirection.indexOf('row') === 0) c.classList.add('jfr-row');
-        });
+        markRowButtons(result);
         var playBtn = result.querySelector('.jfr-play');
         playBtn.addEventListener('click', function () {
             playBtn.disabled = true;
