@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Dalabad/jellyfin-favorite-random-selector/main/docs/logo.png",
     "versions": [
       {
+        "version": "1.2.2.0",
+        "changelog": "Fixed: the Spinning button lines up like the Play button on themes such as ElegantFin.\nFixed: on themes such as ElegantFin, every result button is a pill, so hover keeps the shape and the row lines up.\nFixed: the Randomizer header link is highlighted the same way Jellyfin highlights the current page.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Dalabad/jellyfin-favorite-random-selector/releases/download/v1.2.2.0/randomizer_1.2.2.0.zip",
+        "checksum": "e7ed82660c22f221b3374cc8e647a3ab",
+        "timestamp": "2026-12-09T11:10:03Z"
+      },
+      {
         "version": "1.2.1.0",
         "changelog": "Changed: the Play, Spin again, Details and Movies/TV Shows buttons use the same style as the item details page, so themes such as ElegantFin style them like the rest of Jellyfin.",
         "targetAbi": "12.0.0.0",
