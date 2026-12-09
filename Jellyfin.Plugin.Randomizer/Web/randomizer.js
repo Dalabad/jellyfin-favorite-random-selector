@@ -59,12 +59,13 @@
         '.jfr-result h2{margin:.2em 0;font-size:2em}',
         '.jfr-meta{opacity:.75;margin-bottom:.6em}',
         '.jfr-overview{max-width:60em;margin:0 auto 1.2em;opacity:.85;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
-        '.jfr-actions{display:flex;gap:1em;justify-content:center;flex-wrap:wrap}',
-        // The result buttons reuse the item details page markup; undo that page's own offsets.
-        '.jfr-overlay .jfr-actions.mainDetailButtons{padding:0!important;margin:0!important;justify-content:center}',
+        '.jfr-actions{display:flex;gap:1em;justify-content:center;align-items:center;flex-wrap:wrap}',
         // Buttons are Jellyfin's own (.raised.emby-button, .button-submit), so the theme styles them.
         '.jfr-btn{gap:.4em;font-size:1.05em;padding:.75em 1.4em;margin:0}',
         '.jfr-overlay button:disabled{opacity:.4;cursor:default}',
+        // Themes that lay a details button out in a row (ElegantFin's Play pill) get the label beside the icon.
+        '.jfr-actions .jfr-row{align-items:center}',
+        '.jfr-actions .jfr-row .detailButton-text{margin:0 0 0 .4em;font-size:inherit;font-weight:600}',
         '.jfr-fade{animation:jfr-fade .4s ease-out}',
         '@keyframes jfr-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
         '.jfr-toggle{display:inline-flex;align-items:center;gap:.7em;margin-top:2em;cursor:pointer;user-select:none;opacity:.9;font-size:1.05em}',
@@ -512,18 +513,20 @@
     }
 
     // Same markup as the buttons on Jellyfin's item details page, so every theme styles them alike.
-    function detailButton(cls, icon, title, primary, disabled) {
+    // The wrapper is not .mainDetailButtons: some themes add the title as a label there, which would show it twice.
+    function detailButton(cls, icon, title, primary, disabled, label) {
         return '<button is="emby-button" type="button" class="button-flat detailButton emby-button ' +
             (primary ? 'btnPlay ' : '') + cls + '" title="' + esc(title) + '" aria-label="' + esc(title) + '"' +
             (disabled ? ' disabled' : '') + '>' +
-            '<div class="detailButton-content"><span class="material-icons detailButton-icon ' + icon + '" aria-hidden="true"></span></div>' +
+            '<div class="detailButton-content"><span class="material-icons detailButton-icon ' + icon + '" aria-hidden="true"></span>' +
+            '<span class="detailButton-text">' + esc(label || title) + '</span></div>' +
             '</button>';
     }
 
     function renderResult(result, item) {
         if (!item) {
             result.innerHTML =
-                '<div class="jfr-actions mainDetailButtons" style="margin-top:2.5em!important">' +
+                '<div class="jfr-actions" style="margin-top:2.5em">' +
                     detailButton('jfr-wait', 'casino', 'Spinning…', true, true) +
                 '</div>';
             return;
@@ -541,13 +544,16 @@
                 '<h2>' + esc(item.Name) + '</h2>' +
                 '<div class="jfr-meta">' + meta.join(' · ') + '</div>' +
                 (item.Overview ? '<div class="jfr-overview">' + esc(item.Overview) + '</div>' : '') +
-                '<div class="jfr-actions mainDetailButtons focuscontainer-x">' +
+                '<div class="jfr-actions focuscontainer-x">' +
                     detailButton('jfr-play', 'play_arrow', 'Play', true) +
                     detailButton('jfr-again', 'casino', 'Spin again') +
                     detailButton('jfr-details', 'info', 'Details') +
-                    detailButton('jfr-switch', 'swap_horiz', item.Type === 'Movie' ? 'Switch to TV Shows' : 'Switch to Movies') +
+                    detailButton('jfr-switch', 'swap_horiz', item.Type === 'Movie' ? 'Switch to TV Shows' : 'Switch to Movies', false, false, item.Type === 'Movie' ? 'TV Shows' : 'Movies') +
                 '</div>' +
             '</div>';
+        result.querySelectorAll('.detailButton-content').forEach(function (c) {
+            if (getComputedStyle(c).flexDirection.indexOf('row') === 0) c.classList.add('jfr-row');
+        });
         var playBtn = result.querySelector('.jfr-play');
         playBtn.addEventListener('click', function () {
             playBtn.disabled = true;
