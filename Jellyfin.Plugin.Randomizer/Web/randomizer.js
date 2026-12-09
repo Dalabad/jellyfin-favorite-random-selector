@@ -17,7 +17,8 @@
         spinning: false,
         muted: localStorage.getItem('jfRandomizerMuted') === '1',
         hideWatched: localStorage.getItem('jfRandomizerHideWatched') === '1',
-        favoriteCount: 0
+        favoriteCount: 0,
+        bags: {}             // per type: ids not yet drawn as winner this round
     };
 
     var overlay = null;
@@ -102,6 +103,30 @@
     }
 
     function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    function shuffle(arr) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+    }
+
+    // Draw winners without replacement: every item wins once before any item wins again.
+    function drawWinner() {
+        var items = state.items;
+        var previous = state.winner;
+        var ids = {};
+        items.forEach(function (i) { ids[i.Id] = i; });
+        var bag = (state.bags[state.type] || []).filter(function (id) { return ids[id]; });
+        if (!bag.length) bag = items.map(function (i) { return i.Id; });
+        // A fresh round may not open with the item that just closed the last one; it stays in the bag for later.
+        var choices = bag.length > 1 && previous ? bag.filter(function (id) { return id !== previous.Id; }) : bag;
+        var id = pick(choices);
+        state.bags[state.type] = bag.filter(function (x) { return x !== id; });
+        return ids[id];
+    }
 
     function posterUrl(item) {
         var tag = item.ImageTags && item.ImageTags.Primary;
@@ -352,28 +377,32 @@
             (url ? '' : '<div class="jfr-noimg">' + esc(item.Name) + '</div>') + '</div>';
     }
 
+    // The strip repeats one shuffled order, so a poster only reappears after every other one has.
+    // Returns the sequence and the index the spin starts from (where startItem sits).
     function buildStrip(winner, startItem) {
-        var items = state.items;
-        var seq = [];
-        for (var i = 0; i < STRIP_LENGTH; i++) {
-            var it = pick(items);
-            // Avoid the same poster twice in a row when there is a choice.
-            if (items.length > 1 && seq.length && seq[seq.length - 1].Id === it.Id) {
-                it = items[(items.indexOf(it) + 1) % items.length];
-            }
-            seq.push(it);
+        var n = state.items.length;
+        var order = shuffle(state.items);
+        var place = function (item, pos) {
+            var from = order.indexOf(item);
+            var t = order[pos]; order[pos] = order[from]; order[from] = t;
+        };
+        place(winner, WINNER_INDEX % n);
+        var start = 2;
+        if (startItem && startItem !== winner) {
+            // Two slots that share a position in the order can't hold different items.
+            if (start % n === WINNER_INDEX % n) start = 3;
+            place(startItem, start % n);
         }
-        if (startItem) seq[2] = startItem;
-        seq[WINNER_INDEX] = winner;
-        return seq;
+        var seq = [];
+        for (var i = 0; i < STRIP_LENGTH; i++) seq.push(order[i % n]);
+        return { seq: seq, start: start };
     }
 
     function spin() {
         if (!overlay || state.spinning) return;
         var items = state.items;
         var previous = state.winner;
-        var pool = items.length > 1 && previous ? items.filter(function (i) { return i.Id !== previous.Id; }) : items;
-        var winner = pick(pool);
+        var winner = drawWinner();
         state.spinning = true;
 
         var b = body();
@@ -381,7 +410,8 @@
         var win = b.querySelector('.jfr-window');
         var strip = b.querySelector('.jfr-strip');
         var result = b.querySelector('.jfr-result');
-        var seq = buildStrip(winner, previous);
+        var built = buildStrip(winner, previous && items.indexOf(previous) >= 0 ? previous : null);
+        var seq = built.seq;
 
         strip.innerHTML = seq.map(cardHtml).join('');
         var cards = strip.children;
@@ -392,7 +422,7 @@
 
         // Start with the previous winner (or item 2) centered, no transition.
         strip.style.transition = 'none';
-        strip.style.transform = 'translateX(' + offsetFor(2) + 'px)';
+        strip.style.transform = 'translateX(' + offsetFor(built.start) + 'px)';
         void strip.offsetWidth;
 
         machine.classList.remove('jfr-won');
