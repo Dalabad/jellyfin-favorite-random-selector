@@ -27,16 +27,16 @@
     /* ---------- styles ---------- */
 
     var css = [
-        '.jfr-overlay{position:fixed;top:var(--jfr-top,0px);left:var(--jfr-left,0px);right:0;bottom:0;z-index:1050;background:radial-gradient(ellipse at top,#1d2733 0%,#101010 70%);color:#fff;display:flex;flex-direction:column;overflow-y:auto;font-family:inherit}',
+        '.jfr-overlay{position:fixed;top:var(--jfr-top,0px);left:var(--jfr-left,0px);right:0;bottom:0;z-index:1050;background-color:var(--jfr-bg,#101010);background-image:radial-gradient(ellipse at top,var(--jfr-accent-soft,rgba(0,164,220,.12)) 0%,transparent 70%),var(--jfr-bg-image,none);background-size:100% 100%,cover;background-position:top;background-repeat:no-repeat;color:var(--jfr-fg,#fff);display:flex;flex-direction:column;overflow-y:auto;font-family:inherit}',
         '.jfr-top{display:flex;align-items:center;gap:.5em;padding:1em 1.5em}',
         '.jfr-title{font-size:1.6em;font-weight:600;flex:1;display:flex;align-items:center;gap:.4em}',
-        '.jfr-iconbtn{background:rgba(255,255,255,.08);border:0;color:#fff;border-radius:50%;width:2.6em;height:2.6em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
-        '.jfr-iconbtn:hover{background:rgba(255,255,255,.18)}',
+        '.jfr-iconbtn{background:var(--jfr-tint-1,rgba(255,255,255,.08));border:0;color:inherit;border-radius:50%;width:2.6em;height:2.6em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
+        '.jfr-iconbtn:hover{background:var(--jfr-tint-3,rgba(255,255,255,.18))}',
         '.jfr-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1em 1em 3em}',
         '.jfr-choose{display:flex;gap:1.5em;flex-wrap:wrap;justify-content:center}',
-        '.jfr-choice{width:15em;height:11em;border-radius:1em;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;font-size:1.1em;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;transition:transform .15s,border-color .15s,background .15s}',
-        '.jfr-choice:hover,.jfr-choice:focus{transform:translateY(-4px);border-color:#00a4dc;background:rgba(0,164,220,.12);outline:none}',
-        '.jfr-choice .material-icons{font-size:3.2em;color:#00a4dc}',
+        '.jfr-choice{width:15em;height:11em;border-radius:1em;border:2px solid var(--jfr-tint-2,rgba(255,255,255,.12));background:var(--jfr-tint-1,rgba(255,255,255,.05));color:inherit;font-size:1.1em;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;transition:transform .15s,border-color .15s,background .15s}',
+        '.jfr-choice:hover,.jfr-choice:focus{transform:translateY(-4px);border-color:var(--jfr-accent,#00a4dc);background:var(--jfr-accent-soft,rgba(0,164,220,.12));outline:none}',
+        '.jfr-choice .material-icons{font-size:3.2em;color:var(--jfr-accent,#00a4dc)}',
         '.jfr-subtitle{opacity:.7;margin:0 0 1.5em;text-align:center}',
         '.jfr-machine{box-sizing:border-box;width:min(1100px,96vw);padding:18px;border-radius:22px;background:linear-gradient(180deg,#3a2a0a,#1a1205);box-shadow:0 0 0 3px #b8860b,0 20px 60px rgba(0,0,0,.6);position:relative}',
         '.jfr-bulbs{position:absolute;inset:4px;border:7px dotted #ffd75e;border-radius:19px;pointer-events:none;filter:drop-shadow(0 0 4px #ffb300);opacity:.9}',
@@ -60,21 +60,19 @@
         '.jfr-meta{opacity:.75;margin-bottom:.6em}',
         '.jfr-overview{max-width:60em;margin:0 auto 1.2em;opacity:.85;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
         '.jfr-actions{display:flex;gap:1em;justify-content:center;flex-wrap:wrap}',
-        '.jfr-btn{display:inline-flex;align-items:center;gap:.4em;font-size:1.05em;padding:.75em 1.6em;border-radius:999px;border:0;cursor:pointer;font-weight:600;color:#fff;background:rgba(255,255,255,.12)}',
-        '.jfr-btn:hover{background:rgba(255,255,255,.22)}',
-        '.jfr-btn.primary{background:#00a4dc}',
-        '.jfr-btn.primary:hover{background:#18b6ee}',
+        // Buttons are Jellyfin's own (.raised.emby-button, .button-submit), so the theme styles them.
+        '.jfr-btn{gap:.4em;font-size:1.05em;padding:.75em 1.4em;margin:0}',
         '.jfr-btn:disabled{opacity:.4;cursor:default}',
         '.jfr-fade{animation:jfr-fade .4s ease-out}',
         '@keyframes jfr-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
         '.jfr-toggle{display:inline-flex;align-items:center;gap:.7em;margin-top:2em;cursor:pointer;user-select:none;opacity:.9;font-size:1.05em}',
         '.jfr-toggle input{position:absolute;opacity:0;pointer-events:none}',
-        '.jfr-knob{width:2.6em;height:1.5em;border-radius:999px;background:rgba(255,255,255,.2);position:relative;transition:background .15s}',
+        '.jfr-knob{width:2.6em;height:1.5em;border-radius:999px;background:var(--jfr-tint-3,rgba(255,255,255,.2));position:relative;transition:background .15s}',
         '.jfr-knob::after{content:"";position:absolute;top:.2em;left:.2em;width:1.1em;height:1.1em;border-radius:50%;background:#fff;transition:transform .15s}',
-        '.jfr-toggle input:checked+.jfr-knob{background:#00a4dc}',
+        '.jfr-toggle input:checked+.jfr-knob{background:var(--jfr-accent,#00a4dc)}',
         '.jfr-toggle input:checked+.jfr-knob::after{transform:translateX(1.1em)}',
-        '.jfr-toggle input:focus-visible+.jfr-knob{outline:2px solid #fff;outline-offset:2px}',
-        '.jfr-mui.jfr-active,.jfr-nav.jfr-active{color:#00a4dc !important}',
+        '.jfr-toggle input:focus-visible+.jfr-knob{outline:2px solid currentColor;outline-offset:2px}',
+        '.jfr-mui.jfr-active,.jfr-nav.jfr-active{color:var(--jfr-accent,#00a4dc) !important}',
         '.jfr-msg{text-align:center;opacity:.85;font-size:1.1em;max-width:30em;line-height:1.5}'
     ].join('\n');
 
@@ -84,6 +82,53 @@
         style.id = 'jfr-styles';
         style.textContent = css;
         document.head.appendChild(style);
+    }
+
+    /* ---------- theme ---------- */
+
+    function parseRgb(c) {
+        var m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[, /]+([\d.]+%?))?/.exec(c || '');
+        if (!m) return null;
+        var a = m[4] == null ? 1 : (m[4].slice(-1) === '%' ? parseFloat(m[4]) / 100 : parseFloat(m[4]));
+        return { r: +m[1], g: +m[2], b: +m[3], a: a };
+    }
+
+    function rgba(c, a) { return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')'; }
+
+    // Read the active theme (stock or custom CSS) from the page, so the randomizer matches it.
+    function applyTheme() {
+        var root = document.documentElement;
+        var probe = document.createElement('button');
+        probe.className = 'raised button-submit emby-button';
+        probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;left:-9999px';
+        document.body.appendChild(probe);
+        var accent = parseRgb(getComputedStyle(probe).backgroundColor);
+        probe.remove();
+
+        // The theme paints html and .backgroundContainer; take the first one that is not transparent.
+        var bg = null, bgImage = 'none';
+        [root, document.body, document.querySelector('.backgroundContainer')].forEach(function (node) {
+            if (!node || bg) return;
+            var cs = getComputedStyle(node), c = parseRgb(cs.backgroundColor);
+            if (c && c.a > 0) { bg = c; bgImage = cs.backgroundImage; }
+        });
+        var fg = parseRgb(getComputedStyle(root).color);
+
+        var set = function (k, v) { root.style.setProperty(k, v); };
+        if (accent && accent.a > 0) {
+            set('--jfr-accent', rgba(accent, 1));
+            set('--jfr-accent-soft', rgba(accent, 0.12));
+        }
+        if (bg) {
+            set('--jfr-bg', rgba(bg, 1));
+            set('--jfr-bg-image', bgImage && bgImage !== 'none' ? bgImage : 'none');
+        }
+        if (fg) {
+            set('--jfr-fg', rgba(fg, 1));
+            set('--jfr-tint-1', rgba(fg, 0.06));
+            set('--jfr-tint-2', rgba(fg, 0.12));
+            set('--jfr-tint-3', rgba(fg, 0.2));
+        }
     }
 
     /* ---------- helpers ---------- */
@@ -226,6 +271,7 @@
         if (!api()) return;
         injectStyles();
         if (overlay) return;
+        applyTheme();
         overlay = el(
             '<div class="jfr-overlay" role="region" aria-label="' + LABEL + '">' +
                 '<div class="jfr-top">' +
@@ -340,7 +386,7 @@
                     : 'You have no favorite ' + noun + ' yet.<br>Tap the ♥ on a few ' + noun + ' and come back.';
                 b.innerHTML =
                     '<div class="jfr-msg">' + msg + '</div>' +
-                    '<div class="jfr-actions" style="margin-top:1.5em"><button class="jfr-btn jfr-back"><span class="material-icons">arrow_back</span>Back</button></div>';
+                    '<div class="jfr-actions" style="margin-top:1.5em"><button class="raised emby-button jfr-btn jfr-back"><span class="material-icons">arrow_back</span>Back</button></div>';
                 b.querySelector('.jfr-back').addEventListener('click', renderChooser);
                 return;
             }
@@ -467,7 +513,7 @@
         if (!item) {
             result.innerHTML =
                 '<div class="jfr-actions" style="margin-top:2.5em">' +
-                    '<button class="jfr-btn" disabled><span class="material-icons">casino</span>Spinning…</button>' +
+                    '<button class="raised emby-button jfr-btn" disabled><span class="material-icons">casino</span>Spinning…</button>' +
                 '</div>';
             return;
         }
@@ -485,10 +531,10 @@
                 '<div class="jfr-meta">' + meta.join(' · ') + '</div>' +
                 (item.Overview ? '<div class="jfr-overview">' + esc(item.Overview) + '</div>' : '') +
                 '<div class="jfr-actions">' +
-                    '<button class="jfr-btn primary jfr-play"><span class="material-icons">play_arrow</span>Play</button>' +
-                    '<button class="jfr-btn jfr-again"><span class="material-icons">casino</span>Spin again</button>' +
-                    '<button class="jfr-btn jfr-details"><span class="material-icons">info</span>Details</button>' +
-                    '<button class="jfr-btn jfr-switch"><span class="material-icons">swap_horiz</span>' +
+                    '<button class="raised button-submit emby-button jfr-btn jfr-play"><span class="material-icons">play_arrow</span>Play</button>' +
+                    '<button class="raised emby-button jfr-btn jfr-again"><span class="material-icons">casino</span>Spin again</button>' +
+                    '<button class="raised emby-button jfr-btn jfr-details"><span class="material-icons">info</span>Details</button>' +
+                    '<button class="raised emby-button jfr-btn jfr-switch"><span class="material-icons">swap_horiz</span>' +
                         (item.Type === 'Movie' ? 'TV Shows' : 'Movies') + '</button>' +
                 '</div>' +
             '</div>';
