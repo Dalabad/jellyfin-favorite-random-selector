@@ -63,9 +63,11 @@
         // Buttons are Jellyfin's own (.raised.emby-button, .button-submit), so the theme styles them.
         '.jfr-btn{gap:.4em;font-size:1.05em;padding:.75em 1.4em;margin:0}',
         '.jfr-overlay button:disabled{opacity:.4;cursor:default}',
-        // Themes that lay a details button out in a row (ElegantFin's Play pill) get the label beside the icon.
-        '.jfr-actions .jfr-row{align-items:center}',
-        '.jfr-actions .jfr-row .detailButton-text{margin:0 0 0 .4em;font-size:inherit;font-weight:600}',
+        // Themes that lay the Play button out as a row (ElegantFin's pill) get every button as a pill,
+        // label beside the icon, so the row lines up and hover shapes match.
+        '.jfr-actions.jfr-rowtheme .detailButton-content{flex-direction:row;align-items:center}',
+        '.jfr-actions.jfr-rowtheme .detailButton-text{margin:0 0 0 .4em;font-size:inherit;font-weight:600}',
+        '.jfr-actions.jfr-rowtheme .detailButton:not(.btnPlay){border-radius:3em;height:3em;margin:0!important;padding:0 1.2em!important}',
         '.jfr-fade{animation:jfr-fade .4s ease-out}',
         '@keyframes jfr-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
         '.jfr-toggle{display:inline-flex;align-items:center;gap:.7em;margin-top:2em;cursor:pointer;user-select:none;opacity:.9;font-size:1.05em}',
@@ -523,11 +525,11 @@
             '</button>';
     }
 
-    // Themes that lay a details button out in a row (ElegantFin's Play pill) get the label beside the icon.
+    // Does the theme lay the Play button out as a row (ElegantFin's pill)? Then style the whole row that way.
     function markRowButtons(root) {
-        root.querySelectorAll('.detailButton-content').forEach(function (c) {
-            if (getComputedStyle(c).flexDirection.indexOf('row') === 0) c.classList.add('jfr-row');
-        });
+        var bar = root.querySelector('.jfr-actions');
+        var play = bar && bar.querySelector('.btnPlay .detailButton-content');
+        if (play && getComputedStyle(play).flexDirection.indexOf('row') === 0) bar.classList.add('jfr-rowtheme');
     }
 
     function renderResult(result, item) {
